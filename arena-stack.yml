@@ -7,9 +7,7 @@ networks:
   # Shared external network for Traefik reverse proxy
   traefik_public:
     external: true
-  # Shared external network for the 3-node YugabyteDB cluster
-  yb_network:
-    external: true
+
 
 services:
   # ==========================================
@@ -34,14 +32,13 @@ services:
       - ServerConfig__Role=Master
       - RedisConfig__ConnectionString=redis:6379,abortConnect=false
       # Multi-host YugabyteDB cluster connection string with automatic load-balancing & failover
-      - ConnectionStrings__DefaultConnection=Host=yb-node-1,yb-node-2,yb-node-3;Port=5433;Database=yugabyte;Username=yugabyte;Password=yugabyte;Load Balance Hosts=true
+      - ConnectionStrings__DefaultConnection=Host=192.168.2.31,192.168.2.85,192.168.2.45;Port=5433;Database=yugabyte;Username=yugabyte;Password=yugabyte;Load Balance Hosts=true
       # Set up public access rules matching production
       - ServerConfig__FrontendUrl=https://adel.giize.com
       - ServerConfig__AllowedCorsOrigins__0=https://adel.giize.com
     networks:
       - arena_network
       - traefik_public
-      - yb_network
     depends_on:
       - redis
     deploy:
@@ -78,7 +75,6 @@ services:
     networks:
       - arena_network
       - traefik_public
-      - yb_network
     depends_on:
       - redis
     deploy:
@@ -96,6 +92,10 @@ services:
         - "traefik.http.middlewares.w1-strip.stripprefix.prefixes=/w1"
         - "traefik.http.routers.w1.middlewares=w1-strip,rl-default"
         - "traefik.http.services.w1.loadbalancer.server.port=8080"
+        - "traefik.http.middlewares.rl-default.ratelimit.average=50"
+        - "traefik.http.middlewares.rl-default.ratelimit.burst=100"
+        - "traefik.http.middlewares.rl-default.ratelimit.period=1s"
+        
 
   # ==========================================
   # 3B. WORKER NODE 2 (/w2)
@@ -113,7 +113,6 @@ services:
     networks:
       - arena_network
       - traefik_public
-      - yb_network
     depends_on:
       - redis
     deploy:
@@ -131,3 +130,6 @@ services:
         - "traefik.http.middlewares.w2-strip.stripprefix.prefixes=/w2"
         - "traefik.http.routers.w2.middlewares=w2-strip,rl-default"
         - "traefik.http.services.w2.loadbalancer.server.port=8080"
+        - "traefik.http.middlewares.rl-default.ratelimit.average=50"
+        - "traefik.http.middlewares.rl-default.ratelimit.burst=100"
+        - "traefik.http.middlewares.rl-default.ratelimit.period=1s"

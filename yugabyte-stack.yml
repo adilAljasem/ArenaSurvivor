@@ -1,21 +1,21 @@
 version: "3.8"
 
 networks:
-  yb_network:
+  hostnet:
     external: true
+    name: host
 
 volumes:
   yb_node1_data:
   yb_node2_data:
-  yb_node3_data:
+  yb_node4_data:
 
 services:
   # ==========================================
-  # NODE 1 (Seed Node on linux1)
+  # NODE 1 (Seed Node on linux1 - 192.168.2.31)
   # ==========================================
   yb-node-1:
     image: yugabytedb/yugabyte:2025.2.3.2-b1
-    hostname: yb-node-1
     command:
       - "bin/yugabyted"
       - "start"
@@ -25,23 +25,32 @@ services:
     volumes:
       - yb_node1_data:/home/yugabyte/yb_data
     networks:
-      yb_network:
-        aliases:
-          - yb-node-1
+      - hostnet
+    extra_hosts:
+      - "yb-node-1:192.168.2.31"
+      - "yb-node-2:192.168.2.85"
+      - "yb-node-4:192.168.2.45"
+    healthcheck:
+      test: ["CMD-SHELL", "/home/yugabyte/bin/ysqlsh -h yb-node-1 -p 5433 -U yugabyte -tAc 'SELECT 1' | grep -q 1"]
+      interval: 20s
+      timeout: 5s
+      retries: 3
+      start_period: 90s
     deploy:
       mode: replicated
       replicas: 1
-      endpoint_mode: dnsrr
+      restart_policy:
+        condition: any
+        delay: 10s
       placement:
         constraints:
           - node.hostname == linux1
 
   # ==========================================
-  # NODE 2 (Joins Node 1 on adel)
+  # NODE 2 (Joins Node 1 on adel - 192.168.2.85)
   # ==========================================
   yb-node-2:
     image: yugabytedb/yugabyte:2025.2.3.2-b1
-    hostname: yb-node-2
     command:
       - "bin/yugabyted"
       - "start"
@@ -52,41 +61,59 @@ services:
     volumes:
       - yb_node2_data:/home/yugabyte/yb_data
     networks:
-      yb_network:
-        aliases:
-          - yb-node-2
+      - hostnet
+    extra_hosts:
+      - "yb-node-1:192.168.2.31"
+      - "yb-node-2:192.168.2.85"
+      - "yb-node-4:192.168.2.45"
+    healthcheck:
+      test: ["CMD-SHELL", "/home/yugabyte/bin/ysqlsh -h yb-node-2 -p 5433 -U yugabyte -tAc 'SELECT 1' | grep -q 1"]
+      interval: 20s
+      timeout: 5s
+      retries: 3
+      start_period: 90s
     deploy:
       mode: replicated
       replicas: 1
-      endpoint_mode: dnsrr
+      restart_policy:
+        condition: any
+        delay: 10s
       placement:
         constraints:
           - node.hostname == adel
 
   # ==========================================
-  # NODE 3 (Joins Node 1 on armbian)
+  # NODE 4 (Joins Node 1 on server-laptop - 192.168.2.45)
   # ==========================================
-  yb-node-3:
+  yb-node-4:
     image: yugabytedb/yugabyte:2025.2.3.2-b1
-    hostname: yb-node-3
     command:
       - "bin/yugabyted"
       - "start"
       - "--background=false"
-      - "--advertise_address=yb-node-3"
+      - "--advertise_address=yb-node-4"
       - "--join=yb-node-1"
       - "--base_dir=/home/yugabyte/yb_data"
     volumes:
-      - yb_node3_data:/home/yugabyte/yb_data
+      - yb_node4_data:/home/yugabyte/yb_data
     networks:
-      yb_network:
-        aliases:
-          - yb-node-3
+      - hostnet
+    extra_hosts:
+      - "yb-node-1:192.168.2.31"
+      - "yb-node-2:192.168.2.85"
+      - "yb-node-4:192.168.2.45"
+    healthcheck:
+      test: ["CMD-SHELL", "/home/yugabyte/bin/ysqlsh -h yb-node-4 -p 5433 -U yugabyte -tAc 'SELECT 1' | grep -q 1"]
+      interval: 20s
+      timeout: 5s
+      retries: 3
+      start_period: 90s
     deploy:
       mode: replicated
       replicas: 1
-      endpoint_mode: dnsrr
+      restart_policy:
+        condition: any
+        delay: 10s
       placement:
         constraints:
-          - node.hostname == armbian
-
+          - node.hostname == server-laptop
